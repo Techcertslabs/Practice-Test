@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cybersecurity Incident Lab — SIEM Exam</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0a0e17;--surface:#0f1624;--card:#141c2e;--border:#1e2d47;
+  --accent:#00d4ff;--accent2:#ff6b35;--green:#00ff88;--yellow:#ffd700;
+  --red:#ff4444;--purple:#c084fc;--text:#e2e8f0;--muted:#64748b;
+  --mono:'Share Tech Mono',monospace;--head:'Rajdhani',sans-serif;
+}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:var(--head);min-height:100vh}
+
+/* ── Scanline overlay ── */
+body::before{
+  content:'';position:fixed;inset:0;pointer-events:none;z-index:999;
+  background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.04) 2px,rgba(0,0,0,0.04) 4px);
+}
+
+/* ── Top status bar ── */
+.topbar{background:#070b12;border-bottom:1px solid var(--border);padding:8px 24px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100;backdrop-filter:blur(8px)}
+.topbar-left{display:flex;align-items:center;gap:16px}
+.topbar-logo{font-family:var(--mono);font-size:13px;color:var(--accent);letter-spacing:2px}
+.topbar-sep{color:var(--border);font-size:18px}
+.topbar-title{font-size:13px;color:var(--muted);font-family:var(--mono)}
+.status-pill{display:flex;align-items:center;gap:6px;font-family:var(--mono);font-size:11px;color:var(--green);letter-spacing:1px}
+.pulse{width:7px;height:7px;border-radius:50%;background:var(--green);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1;box-shadow:0 0 0 0 rgba(0,255,136,0.4)}50%{opacity:0.7;box-shadow:0 0 0 6px rgba(0,255,136,0)}}
+
+/* ── Main layout ── */
+.wrap{max-width:860px;margin:0 auto;padding:2rem 1.5rem 4rem}
+
+/* ── Header ── */
+.header{margin-bottom:2rem;padding-bottom:1.5rem;border-bottom:1px solid var(--border)}
+.badge-row{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.badge{font-family:var(--mono);font-size:11px;color:var(--accent);letter-spacing:2px;border:1px solid rgba(0,212,255,0.3);padding:3px 10px;border-radius:3px}
+.badge-tier{font-family:var(--mono);font-size:11px;color:var(--yellow);letter-spacing:2px;border:1px solid rgba(255,215,0,0.3);padding:3px 10px;border-radius:3px}
+h1{font-size:36px;font-weight:600;color:#fff;line-height:1.15;letter-spacing:-0.5px}
+h1 span{color:var(--accent)}
+.subtitle{font-size:13px;color:var(--muted);margin-top:6px;font-family:var(--mono);letter-spacing:1px}
+
+/* ── Section labels ── */
+.section-label{font-family:var(--mono);font-size:11px;letter-spacing:2px;color:var(--muted);text-transform:uppercase;margin:2rem 0 0.75rem;display:flex;align-items:center;gap:8px}
+.section-label::after{content:'';flex:1;height:1px;background:var(--border)}
+
+/* ── Scenario ── */
+.scenario-box{background:var(--card);border:1px solid var(--border);border-left:3px solid var(--accent);border-radius:6px;padding:1.25rem 1.5rem;font-size:15px;line-height:1.8;color:#cbd5e1}
+.scenario-box strong{color:var(--accent)}
+
+/* ── Log viewer ── */
+.log-wrap{background:#070b12;border:1px solid var(--border);border-radius:8px;overflow:hidden;box-shadow:0 0 40px rgba(0,212,255,0.04)}
+.log-header{background:#0c1220;border-bottom:1px solid var(--border);padding:10px 16px;font-family:var(--mono);font-size:11px;color:var(--muted);display:flex;align-items:center;gap:10px}
+.dots{display:flex;gap:6px}
+.dot{width:10px;height:10px;border-radius:50%}
+.dot-r{background:#ff5f57}.dot-y{background:#febc2e}.dot-g{background:#28c840}
+.log-meta{margin-left:auto;color:var(--border);font-size:10px;letter-spacing:1px}
+.log-body{padding:16px;font-family:var(--mono);font-size:12.5px;line-height:2}
+.log-line{display:flex;gap:12px;align-items:flex-start;padding:3px 6px;border-radius:4px;transition:background 0.15s;border-left:2px solid transparent}
+.log-line:hover{background:#ffffff06}
+.ts{color:#2d3f5a;min-width:76px;flex-shrink:0}
+.ev-id{min-width:96px;flex-shrink:0;font-weight:bold;font-size:11px;letter-spacing:0.5px}
+.ev-txt{color:#94a3b8;word-break:break-all}
+
+.log-line.ok{border-left-color:#00ff8830}.log-line.ok .ev-id{color:var(--green)}.log-line.ok .ev-txt{color:#6ee7b7}
+.log-line.warn{border-left-color:#ffd70030}.log-line.warn .ev-id{color:var(--yellow)}.log-line.warn .ev-txt{color:#fde68a}
+.log-line.danger{border-left-color:#ff444440}.log-line.danger .ev-id{color:var(--red)}.log-line.danger .ev-txt{color:#fca5a5}
+.log-line.info{border-left-color:#c084fc30}.log-line.info .ev-id{color:var(--purple)}.log-line.info .ev-txt{color:#d8b4fe}
+.log-line.c2{border-left-color:#ff6b3540}.log-line.c2 .ev-id{color:var(--accent2)}.log-line.c2 .ev-txt{color:#fdba74}
+
+/* ── Progress ── */
+.progress-wrap{display:flex;align-items:center;gap:10px;margin-bottom:1.25rem}
+.progress-dots{display:flex;gap:6px}
+.prog-dot{width:12px;height:12px;border-radius:50%;background:var(--border);transition:all 0.3s;border:1px solid transparent}
+.prog-dot.done{background:var(--green);border-color:rgba(0,255,136,0.4)}
+.prog-dot.current{background:transparent;border-color:var(--accent);box-shadow:0 0 6px var(--accent)}
+.prog-dot.wrong-done{background:var(--red);border-color:rgba(255,68,68,0.4)}
+.progress-text{font-family:var(--mono);font-size:11px;color:var(--muted)}
+
+/* ── Question cards ── */
+.q-grid{display:flex;flex-direction:column;gap:1rem}
+.q-card{background:var(--card);border:1px solid var(--border);border-radius:10px;overflow:hidden;transition:border-color 0.3s}
+.q-card.answered-correct{border-color:rgba(0,255,136,0.3)}
+.q-card.answered-wrong{border-color:rgba(255,68,68,0.3)}
+.q-top{padding:1rem 1.25rem;display:flex;gap:12px;align-items:flex-start;border-bottom:1px solid var(--border)}
+.q-num{font-family:var(--mono);font-size:11px;color:var(--muted);background:#0a0e17;border:1px solid var(--border);padding:2px 7px;border-radius:3px;white-space:nowrap;margin-top:2px}
+.q-text{font-size:15px;font-weight:500;color:var(--text);line-height:1.5}
+.opts{padding:1rem 1.25rem;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+@media(max-width:520px){.opts{grid-template-columns:1fr}}
+.opt-btn{background:#0a0e17;border:1px solid var(--border);border-radius:6px;padding:9px 12px;font-family:var(--mono);font-size:12px;color:var(--muted);cursor:pointer;text-align:left;transition:all 0.15s;display:flex;gap:10px;align-items:flex-start;line-height:1.4}
+.opt-btn:hover:not(:disabled){border-color:var(--accent);color:var(--text);background:rgba(0,212,255,0.05)}
+.opt-key{color:var(--accent);font-weight:bold;min-width:14px;flex-shrink:0}
+.opt-btn.selected{border-color:var(--accent);color:var(--accent);background:rgba(0,212,255,0.08)}
+.opt-btn.correct{border-color:var(--green);color:var(--green);background:rgba(0,255,136,0.08)}
+.opt-btn.wrong{border-color:var(--red);color:var(--red);background:rgba(255,68,68,0.08)}
+.opt-btn:disabled{cursor:default}
+.correct-mark,.wrong-mark{margin-left:auto;flex-shrink:0;font-size:14px}
+.correct-mark{color:var(--green)}.wrong-mark{color:var(--red)}
+
+/* ── Feedback ── */
+.q-feedback{padding:0.875rem 1.25rem;font-family:var(--mono);font-size:12px;line-height:1.8;display:none;border-top:1px solid transparent}
+.q-feedback.show{display:block}
+.q-feedback.correct-fb{background:rgba(0,255,136,0.05);border-top-color:rgba(0,255,136,0.2);color:#6ee7b7}
+.q-feedback.wrong-fb{background:rgba(255,68,68,0.05);border-top-color:rgba(255,68,68,0.2);color:#fca5a5}
+.fb-label{font-weight:bold;letter-spacing:1px;margin-bottom:4px;display:block}
+.fb-body{color:#94a3b8}
+.correct-fb .fb-body{color:#a7f3d0}
+.wrong-fb .fb-body{color:#fecaca}
+
+/* ── Score card ── */
+.score-card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:1.75rem;display:none;margin-top:1.25rem;position:relative;overflow:hidden}
+.score-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,var(--accent),var(--purple),var(--accent2))}
+.score-card.show{display:block}
+.score-inner{display:flex;align-items:flex-start;gap:2rem;flex-wrap:wrap}
+.score-left{flex-shrink:0}
+.score-big{font-size:60px;font-weight:600;font-family:var(--mono);color:var(--accent);line-height:1}
+.score-pct{font-family:var(--mono);font-size:14px;color:var(--muted);margin-top:4px}
+.score-grade{font-family:var(--mono);font-size:12px;letter-spacing:2px;margin-top:8px;padding:3px 10px;border-radius:3px;display:inline-block}
+.grade-pass{background:rgba(0,255,136,0.1);color:var(--green);border:1px solid rgba(0,255,136,0.3)}
+.grade-fail{background:rgba(255,68,68,0.1);color:var(--red);border:1px solid rgba(255,68,68,0.3)}
+.score-right{flex:1;min-width:200px}
+.score-title{font-size:16px;font-weight:500;color:#fff;margin-bottom:8px}
+.score-msg{font-size:14px;color:#94a3b8;line-height:1.7;margin-bottom:1rem}
+.score-breakdown{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:1.25rem}
+.sb-item{font-family:var(--mono);font-size:11px;padding:4px 10px;border-radius:4px}
+.sb-correct{background:rgba(0,255,136,0.1);color:var(--green);border:1px solid rgba(0,255,136,0.2)}
+.sb-wrong{background:rgba(255,68,68,0.1);color:var(--red);border:1px solid rgba(255,68,68,0.2)}
+.reset-btn{background:transparent;border:1px solid var(--accent);color:var(--accent);font-family:var(--mono);font-size:12px;padding:8px 20px;border-radius:5px;cursor:pointer;transition:all 0.2s;letter-spacing:1px}
+.reset-btn:hover{background:var(--accent);color:#000}
+
+/* ── Attack phases ── */
+.phase-bar{display:flex;gap:6px;flex-wrap:wrap;margin-top:0.75rem}
+.phase{padding:5px 12px;border-radius:4px;font-family:var(--mono);font-size:11px;letter-spacing:1px;font-weight:500}
+.ph-ia{background:#1e3a5f;color:#60a5fa;border:1px solid #2563eb}
+.ph-ex{background:#3b1f00;color:var(--yellow);border:1px solid #d97706}
+.ph-pe{background:#1a0038;color:var(--purple);border:1px solid #7c3aed}
+.ph-lm{background:#1a0020;color:#f472b6;border:1px solid #be185d}
+.ph-xf{background:#1a1000;color:#fdba74;border:1px solid #ea580c}
+
+/* ── Teach grid ── */
+.teach-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.teach-item{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:1rem 1.25rem}
+.teach-item-head{font-family:var(--mono);font-size:11px;letter-spacing:1.5px;color:var(--accent);margin-bottom:6px}
+.teach-item-body{font-size:13px;color:#94a3b8;line-height:1.6}
+.teach-item-body strong{color:var(--text);font-weight:500}
+
+/* ── Mitre tag ── */
+.mitre-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:0.75rem}
+.mitre-tag{font-family:var(--mono);font-size:10px;padding:3px 9px;border-radius:3px;background:#1e2d47;color:#60a5fa;border:1px solid #2563eb30;letter-spacing:0.5px}
+
+/* ── Answer key ── */
+.ak-table{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:13px}
+.ak-table th{text-align:left;padding:8px 12px;border-bottom:1px solid var(--border);color:var(--muted);font-size:11px;letter-spacing:1px;font-weight:400}
+.ak-table td{padding:10px 12px;border-bottom:1px solid #0f1624;vertical-align:top;line-height:1.5}
+.ak-table tr:hover td{background:#0f1624}
+.ak-q{color:#94a3b8;max-width:260px}
+.ak-ans{color:var(--green);font-weight:bold;white-space:nowrap}
+.ak-why{color:#64748b;font-size:11px}
+
+/* ── Footer ── */
+.footer{margin-top:3rem;padding-top:1.5rem;border-top:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-wrap:gap;gap:8px}
+.footer-left{font-family:var(--mono);font-size:11px;color:var(--border);letter-spacing:1px}
+.footer-right{font-family:var(--mono);font-size:11px;color:var(--muted)}
+
+/* ── Animations ── */
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.q-card{animation:fadeIn 0.3s ease both}
+.q-card:nth-child(1){animation-delay:0.05s}
+.q-card:nth-child(2){animation-delay:0.1s}
+.q-card:nth-child(3){animation-delay:0.15s}
+.q-card:nth-child(4){animation-delay:0.2s}
+.q-card:nth-child(5){animation-delay:0.25s}
+.q-card:nth-child(6){animation-delay:0.3s}
+
+@media(max-width:600px){
+  h1{font-size:26px}
+  .score-inner{flex-direction:column;gap:1rem}
+  .score-big{font-size:48px}
+}
+</style>
+</head>
+<body>
+
+<!-- Status bar -->
+<div class="topbar">
+  <div class="topbar-left">
+    <span class="topbar-logo">// SIEM</span>
+    <span class="topbar-sep">|</span>
+    <span class="topbar-title">Incident Response Training Platform</span>
+  </div>
+  <div class="status-pill"><span class="pulse"></span>LIVE MONITORING</div>
+</div>
+
+<div class="wrap">
+
+  <!-- Header -->
+  <div class="header">
+    <div class="badge-row">
+      <span class="badge">EXAM MODE</span>
+      <span class="badge-tier">TIER 1 ANALYST</span>
+    </div>
+    <h1>Cybersecurity <span>Incident Lab</span></h1>
+    <div class="subtitle">Security+ Aligned &nbsp;·&nbsp; Log Correlation &nbsp;·&nbsp; Incident Timeline Analysis</div>
+  </div>
+
+  <!-- Scenario -->
+  <div class="section-label">Scenario</div>
+  <div class="scenario-box">
+    You are a <strong>Tier 1 Security Analyst</strong> monitoring alerts in a SIEM platform (similar to Splunk or Elastic Stack).<br><br>
+    A user reports that their computer is <strong>running slowly after opening an email attachment</strong>. You are tasked with reviewing the following log data, correlating events, and answering the exam questions below to assess the scope and nature of the incident.
+  </div>
+
+  <!-- Log stream -->
+  <div class="section-label">Log Stream &nbsp;[09:14:22 – 09:19:20]</div>
+  <div class="log-wrap">
+    <div class="log-header">
+      <div class="dots"><span class="dot dot-r"></span><span class="dot dot-y"></span><span class="dot dot-g"></span></div>
+      &nbsp;&nbsp;SIEM Console &nbsp;·&nbsp; Host: WORKSTATION-JDOE &nbsp;·&nbsp; User: jdoe &nbsp;·&nbsp; 12 Events Captured
+      <span class="log-meta">SEVERITY: CRITICAL</span>
+    </div>
+    <div class="log-body">
+      <div class="log-line ok">   <span class="ts">09:14:22</span><span class="ev-id">EVT 4624</span><span class="ev-txt">Successful login — user: jdoe — IP: 192.168.1.5</span></div>
+      <div class="log-line warn"> <span class="ts">09:14:55</span><span class="ev-id">EVT 4625</span><span class="ev-txt">Failed login attempt — user: admin</span></div>
+      <div class="log-line danger"><span class="ts">09:15:03</span><span class="ev-id">EVT 4688</span><span class="ev-txt">Process created — powershell.exe -EncodedCommand SQBmACg...</span></div>
+      <div class="log-line info">  <span class="ts">09:15:07</span><span class="ev-id">EVT 4104</span><span class="ev-txt">PowerShell script block logging enabled</span></div>
+      <div class="log-line danger"><span class="ts">09:15:10</span><span class="ev-id">AV ALERT</span><span class="ev-txt">Trojan:PowerShell/Downloader detected</span></div>
+      <div class="log-line ok">   <span class="ts">09:15:12</span><span class="ev-id">AV ACTION</span><span class="ev-txt">File quarantined</span></div>
+      <div class="log-line warn"> <span class="ts">09:15:40</span><span class="ev-id">DNS QUERY</span><span class="ev-txt">suspicious-domain.xyz resolved to 185.234.72.12</span></div>
+      <div class="log-line c2">   <span class="ts">09:16:02</span><span class="ev-id">FIREWALL</span><span class="ev-txt">Outbound connection allowed → 185.234.72.12:4444</span></div>
+      <div class="log-line danger"><span class="ts">09:16:30</span><span class="ev-id">EDR ALERT</span><span class="ev-txt">Possible C2 beaconing behavior detected</span></div>
+      <div class="log-line danger"><span class="ts">09:17:10</span><span class="ev-id">EVT 4672</span><span class="ev-txt">Admin privileges assigned to user jdoe</span></div>
+      <div class="log-line danger"><span class="ts">09:18:55</span><span class="ev-id">SMB CONN</span><span class="ev-txt">Lateral movement attempt → 192.168.1.10</span></div>
+      <div class="log-line danger"><span class="ts">09:19:20</span><span class="ev-id">DATA XFR</span><span class="ev-txt">Unusual outbound traffic spike detected</span></div>
+    </div>
+  </div>
+
+  <!-- Questions -->
+  <div class="section-label">Exam Questions</div>
+  <div class="progress-wrap">
+    <div class="progress-dots" id="progress"></div>
+    <div class="progress-text" id="progress-text">0 of 6 answered</div>
+  </div>
+  <div class="q-grid" id="qgrid"></div>
+  <div class="score-card" id="scorecard"></div>
+
+  <!-- Attack phases -->
+  <div class="section-label">Attack Phases Identified</div>
+  <div class="phase-bar">
+    <span class="phase ph-ia">T1566 · Initial Access (Phishing)</span>
+    <span class="phase ph-ex">T1059 · Execution (PowerShell)</span>
+    <span class="phase ph-pe">T1078 · Privilege Escalation</span>
+    <span class="phase ph-lm">T1021 · Lateral Movement (SMB)</span>
+    <span class="phase ph-xf">T1041 · Exfiltration</span>
+  </div>
+
+  <!-- Answer key -->
+  <div class="section-label">Answer Key</div>
+  <div style="background:var(--card);border:1px solid var(--border);border-radius:8px;overflow:hidden">
+    <table class="ak-table">
+      <thead>
+        <tr><th>Q</th><th>Question</th><th>Answer</th><th>Key Concept</th></tr>
+      </thead>
+      <tbody>
+        <tr><td style="color:var(--accent);font-weight:bold">1</td><td class="ak-q">When did the incident most likely begin?</td><td class="ak-ans">C · 09:15:03</td><td class="ak-why">Encoded PowerShell = first malicious action</td></tr>
+        <tr><td style="color:var(--accent);font-weight:bold">2</td><td class="ak-q">Most likely initial attack vector?</td><td class="ak-ans">B · Phishing email</td><td class="ak-why">Attachment → PowerShell payload = classic macro delivery</td></tr>
+        <tr><td style="color:var(--accent);font-weight:bold">3</td><td class="ak-q">Did AV fully stop the threat?</td><td class="ak-ans">B · No</td><td class="ak-why">Partial containment — C2 traffic continued post-quarantine</td></tr>
+        <tr><td style="color:var(--accent);font-weight:bold">4</td><td class="ak-q">Best C2 indicator?</td><td class="ak-ans">C · Firewall outbound :4444</td><td class="ak-why">External IP + port 4444 (Metasploit default) = C2 beacon</td></tr>
+        <tr><td style="color:var(--accent);font-weight:bold">5</td><td class="ak-q">Privilege escalation indicator?</td><td class="ak-ans">C · EVT 4672</td><td class="ak-why">Special privileges assigned to logon session</td></tr>
+        <tr><td style="color:var(--accent);font-weight:bold" style="border-bottom:none">6</td><td class="ak-q" style="border-bottom:none">Is the system compromised?</td><td class="ak-ans" style="border-bottom:none">B · Yes</td><td class="ak-why" style="border-bottom:none">C2 + privilege escalation + lateral movement + exfiltration</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- What this teaches -->
+  <div class="section-label">What This Lab Teaches</div>
+  <div class="teach-grid">
+    <div class="teach-item">
+      <div class="teach-item-head">LOG CORRELATION</div>
+      <div class="teach-item-body">Connecting events across <strong>multiple log sources</strong> (AV, Firewall, EDR, Windows Event Log) to build a complete attack narrative.</div>
+    </div>
+    <div class="teach-item">
+      <div class="teach-item-head">ATTACK TIMELINE</div>
+      <div class="teach-item-body">Ordering events chronologically to pinpoint <strong>incident start</strong>, execution, escalation, and spread.</div>
+    </div>
+    <div class="teach-item">
+      <div class="teach-item-head">DETECTION vs PREVENTION</div>
+      <div class="teach-item-body">AV may <strong>detect and quarantine</strong> a file without stopping downstream effects of an already-executing payload.</div>
+    </div>
+    <div class="teach-item">
+      <div class="teach-item-head">C2 RECOGNITION</div>
+      <div class="teach-item-body">Outbound connections to <strong>suspicious external IPs on non-standard ports</strong> (4444, 8080) signal command-and-control activity.</div>
+    </div>
+    <div class="teach-item">
+      <div class="teach-item-head">EVENT ID MASTERY</div>
+      <div class="teach-item-body"><strong>4624</strong> = Login · <strong>4625</strong> = Failed login · <strong>4688</strong> = Process created · <strong>4672</strong> = Privilege assigned · <strong>4104</strong> = Script logging</div>
+    </div>
+    <div class="teach-item">
+      <div class="teach-item-head">MITRE ATT&CK MAPPING</div>
+      <div class="teach-item-body">This incident maps to five MITRE tactics across the full kill chain, from initial access to exfiltration.</div>
+      <div class="mitre-row">
+        <span class="mitre-tag">T1566</span><span class="mitre-tag">T1059</span><span class="mitre-tag">T1071</span><span class="mitre-tag">T1078</span><span class="mitre-tag">T1021</span><span class="mitre-tag">T1041</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <div class="footer">
+    <div class="footer-left">// CYBERSECURITY INCIDENT LAB · EXAM EDITION</div>
+    <div class="footer-right">Security+ Aligned · Tier 1 SOC Training</div>
+  </div>
+
+</div>
+
+<script>
+const Qs=[
+  {num:1,q:"When did the incident MOST LIKELY begin?",opts:["A. 09:14:22 — Successful login by jdoe","B. 09:14:55 — Failed login attempt for admin","C. 09:15:03 — Encoded PowerShell process created","D. 09:16:02 — Outbound firewall connection"],ans:2,
+   fb:"09:15:03 is when EVT 4688 shows powershell.exe launching with an encoded command — the first clearly malicious action. The login at 09:14:22 is normal; the failed admin login is suspicious but may be unrelated noise."},
+  {num:2,q:"What is the MOST likely initial attack vector?",opts:["A. Brute force attack","B. Phishing email with malicious attachment","C. RDP exploitation","D. USB malware infection"],ans:1,
+   fb:"The user reported opening an email attachment → PowerShell executed a downloader payload → classic phishing/macro delivery chain. Port 4444 is a Metasploit default, consistent with a phishing-delivered reverse shell."},
+  {num:3,q:"Did the antivirus FULLY stop the threat?",opts:["A. Yes — threat completely removed","B. No — suspicious behavior continued after detection","C. Yes — no further activity observed","D. Cannot be determined from the logs"],ans:1,
+   fb:"Partial containment failure. AV quarantined a file at 09:15:12 — but the payload had already executed. DNS queries, a C2 outbound connection, EDR beaconing, privilege escalation, and lateral movement all followed afterward."},
+  {num:4,q:"Which log BEST indicates Command & Control (C2) activity?",opts:["A. Event ID 4624 — Successful login","B. AV Alert — Trojan:PowerShell/Downloader","C. Firewall — Outbound to 185.234.72.12:4444","D. Event ID 4625 — Failed login attempt"],ans:2,
+   fb:"An outbound connection to an external IP on port 4444 (Metasploit's default listener port) is the clearest C2 indicator here. The EDR alert at 09:16:30 explicitly confirms beaconing behavior, reinforcing this assessment."},
+  {num:5,q:"What indicates potential privilege escalation?",opts:["A. Event ID 4688 — Process created","B. Event ID 4625 — Failed login attempt","C. Event ID 4672 — Admin privileges assigned","D. DNS Query — suspicious-domain.xyz"],ans:2,
+   fb:"EVT 4672 = 'Special privileges assigned to new logon session' — this is the canonical Windows security event for privilege escalation. 4688 = process creation, 4625 = failed login attempt. 4672 directly means admin-level access was granted."},
+  {num:6,q:"Is the system likely compromised?",opts:["A. No — AV stopped everything","B. Yes — C2, privilege escalation, and lateral movement all confirmed","C. No evidence of compromise","D. Only suspicious, not fully compromised"],ans:1,
+   fb:"Definitively compromised. Four critical indicators: (1) C2 communication to 185.234.72.12:4444 established, (2) Admin privileges escalated via EVT 4672, (3) Lateral movement to 192.168.1.10 via SMB, (4) Unusual outbound traffic spike suggesting data exfiltration."}
+];
+
+let answered=new Array(Qs.length).fill(null);
+
+function renderProgress(){
+  const correct=answered.filter((a,i)=>a===Qs[i].ans).length;
+  const done=answered.filter(a=>a!==null).length;
+  document.getElementById('progress-text').textContent=`${done} of ${Qs.length} answered${done===Qs.length?' · Score: '+correct+'/'+Qs.length:''}`;
+  const p=document.getElementById('progress');
+  p.innerHTML=Qs.map((_,i)=>{
+    const a=answered[i];
+    if(a===null){
+      const nextUnanswered=answered.findIndex(x=>x===null);
+      return `<div class="prog-dot${i===nextUnanswered?' current':''}"></div>`;
+    }
+    return `<div class="prog-dot ${a===Qs[i].ans?'done':'wrong-done'}"></div>`;
+  }).join('');
+}
+
+function render(){
+  const grid=document.getElementById('qgrid');
+  grid.innerHTML=Qs.map((q,qi)=>{
+    const done=answered[qi]!==null;
+    const isCorrect=done&&answered[qi]===q.ans;
+    const cardCls=done?(isCorrect?'q-card answered-correct':'q-card answered-wrong'):'q-card';
+    const opts=q.opts.map((o,oi)=>{
+      let cls='opt-btn';
+      let mark='';
+      if(done){
+        if(oi===q.ans){cls+=' correct';mark='<span class="correct-mark">✓</span>';}
+        else if(oi===answered[qi]){cls+=' wrong';mark='<span class="wrong-mark">✗</span>';}
+      }
+      return `<button class="${cls}" ${done?'disabled':''} onclick="pick(${qi},${oi})"><span class="opt-key">${o[0]}</span><span>${o.slice(2)}</span>${mark}</button>`;
+    }).join('');
+    const fbShow=done?' show':'';
+    const fbType=done?(isCorrect?' correct-fb':' wrong-fb'):'';
+    const fbLabel=done?(isCorrect?'[CORRECT]':'[INCORRECT]'):'';
+    return `<div class="${cardCls}">
+      <div class="q-top"><span class="q-num">Q${q.num}</span><span class="q-text">${q.q}</span></div>
+      <div class="opts">${opts}</div>
+      <div class="q-feedback${fbShow}${fbType}">
+        <span class="fb-label">${fbLabel}</span>
+        <span class="fb-body">${q.fb}</span>
+      </div>
+    </div>`;
+  }).join('');
+  renderProgress();
+  checkComplete();
+}
+
+function pick(qi,oi){
+  if(answered[qi]!==null)return;
+  answered[qi]=oi;
+  render();
+}
+
+function checkComplete(){
+  if(!answered.every(a=>a!==null)){
+    document.getElementById('scorecard').classList.remove('show');
+    return;
+  }
+  const correct=answered.filter((a,i)=>a===Qs[i].ans).length;
+  const wrong=Qs.length-correct;
+  const pct=Math.round(correct/Qs.length*100);
+  const pass=pct>=67;
+  const msgs={
+    6:"Perfect score. You can correlate logs, identify attack phases, and recognize C2, privilege escalation, and lateral movement. Tier 1 SOC ready.",
+    5:"Strong performance. Review the one you missed — focus on the distinction between detection and prevention, or C2 port indicators.",
+    4:"Solid foundation. Re-examine the log timeline carefully. Understanding Event ID semantics (4672 vs 4688) is key.",
+    3:"Developing understanding. Walk through each log event and map it to a MITRE ATT&CK technique before retrying.",
+    2:"Study mode recommended. Focus on: what each Event ID means, what C2 looks like in firewall logs, and what partial containment failure means.",
+    1:"Review mode: Start with the attack timeline. Trace every event from 09:15:03 onward and ask: what technique is this?",
+    0:"Don't worry — these logs are complex. Read the answer key explanations carefully, then restart."
+  };
+  const sc=document.getElementById('scorecard');
+  sc.classList.add('show');
+  sc.innerHTML=`
+    <div class="score-inner">
+      <div class="score-left">
+        <div class="score-big">${correct}/${Qs.length}</div>
+        <div class="score-pct">${pct}% accuracy</div>
+        <div class="score-grade ${pass?'grade-pass':'grade-fail'}">${pass?'ANALYST READY':'NEEDS REVIEW'}</div>
+      </div>
+      <div class="score-right">
+        <div class="score-title">Lab Complete</div>
+        <div class="score-msg">${msgs[correct]||msgs[0]}</div>
+        <div class="score-breakdown">
+          <span class="sb-item sb-correct">${correct} correct</span>
+          ${wrong>0?`<span class="sb-item sb-wrong">${wrong} incorrect</span>`:''}
+        </div>
+        <button class="reset-btn" onclick="resetLab()">[ RESET LAB ]</button>
+      </div>
+    </div>`;
+}
+
+function resetLab(){
+  answered=new Array(Qs.length).fill(null);
+  document.getElementById('scorecard').classList.remove('show');
+  render();
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+render();
+</script>
+</body>
+</html>
